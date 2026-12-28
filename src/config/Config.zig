@@ -3294,6 +3294,23 @@ keybind: Keybinds = .{},
 /// This can be changed at runtime and will affect all open terminals.
 @"custom-shader-animation": CustomShaderAnimation = .true,
 
+/// The maximum rate, in frames per second, at which the custom shader
+/// animation loop redraws the terminal. Lower values reduce GPU usage at the
+/// cost of less smooth shader animation.
+///
+/// The default of `0` uses Ghostty's built-in rate of roughly 120 frames per
+/// second. Values above the built-in rate have no additional effect.
+///
+/// This only limits redraws made to animate custom shaders. Redraws caused by
+/// terminal updates, such as typing or program output, are not limited. This
+/// has no effect if `custom-shader-animation` is `false`.
+///
+/// On macOS, this currently has no effect while `window-vsync` is enabled,
+/// because the display's refresh rate drives the animation instead.
+///
+/// This can be changed at runtime and will affect all open terminals.
+@"custom-shader-animation-fps": u32 = 0,
+
 /// Bell features to enable if bell support is available in your runtime. Not
 /// all features are available on all runtimes. The format of this is a list of
 /// features to enable separated by commas. If you prefix a feature with `no-`

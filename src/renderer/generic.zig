@@ -623,6 +623,7 @@ pub fn Renderer(comptime GraphicsAPI: type) type {
             background_blur: configpkg.Config.BackgroundBlur,
             scroll_to_bottom_on_output: bool,
             custom_shader_animation: configpkg.CustomShaderAnimation,
+            custom_shader_animation_fps: u32,
 
             pub fn init(
                 alloc_gpa: Allocator,
@@ -698,6 +699,7 @@ pub fn Renderer(comptime GraphicsAPI: type) type {
                     .background_blur = config.@"background-blur",
                     .scroll_to_bottom_on_output = config.@"scroll-to-bottom".output,
                     .custom_shader_animation = config.@"custom-shader-animation",
+                    .custom_shader_animation_fps = config.@"custom-shader-animation-fps",
                     .arena = arena,
                 };
             }
@@ -1104,7 +1106,7 @@ pub fn Renderer(comptime GraphicsAPI: type) type {
             self.syncDisplayLink(id, draw_now);
         }
 
-        /// The cadence of continuous (draw-only) animation wakes,
+        /// The default cadence of continuous (draw-only) animation wakes,
         /// i.e. 120fps, and the floor for any animation wake delay.
         pub const draw_interval_ms: u64 = 8;
 
@@ -1125,9 +1127,17 @@ pub fn Renderer(comptime GraphicsAPI: type) type {
             };
         };
 
+        /// The delay between custom shader animation draws, honoring
+        /// the configured frame rate limit (0 means no limit).
+        fn shaderIntervalMs(self: *const Self) u64 {
+            const fps = self.config.custom_shader_animation_fps;
+            if (fps == 0) return draw_interval_ms;
+            return @max(std.time.ms_per_s / fps, draw_interval_ms);
+        }
+
         /// The soonest animation wake this renderer needs, if any:
         /// custom shader animation wants continuous draw-only wakes
-        /// at draw_interval_ms while active, and a running Kitty
+        /// at shaderIntervalMs while active, and a running Kitty
         /// graphics animation wants an update wake when its next
         /// frame is due. The renderer thread drives its animation
         /// timer off this, re-querying after every wake.
@@ -1140,8 +1150,8 @@ pub fn Renderer(comptime GraphicsAPI: type) type {
                 if (!self.has_custom_shaders) break :shader null;
                 break :shader switch (self.config.custom_shader_animation) {
                     .false => null,
-                    .always => draw_interval_ms,
-                    .true => if (self.focused) draw_interval_ms else null,
+                    .always => self.shaderIntervalMs(),
+                    .true => if (self.focused) self.shaderIntervalMs() else null,
                 };
             };
 
